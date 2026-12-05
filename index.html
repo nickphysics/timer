@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Workout Timer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Timer">
+<meta name="theme-color" content="#0b0b0c">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, a garage gym tool
+   IDEA the wall mounted LED interval clock every CrossFit box has
+   PICTURE setup: the workout drawn as a colored timeline strip; run: the giant clock itself
+   COLOUR near black ground, warm ink, LED red-orange work, cyan rest, amber get ready
+   TYPE Barlow Condensed for digits and labels + Barlow for text
+   LAYOUT one column phone app; run view is one full screen clock, controls on the bottom edge */
+:root{color-scheme:dark;--bg:#0b0b0c;--panel:#151517;--line:#2a2a2e;--ink:#f4f1ea;--dim:#a19d95;--work:#ff4a1f;--rest:#2fd3ff;--ready:#ffc21a;--done:#7dff6a;--k:var(--ready)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+.c{font-family:"Barlow Condensed",Barlow,sans-serif}
+#setup{max-width:600px;margin:0 auto;padding:max(16px,env(safe-area-inset-top,0px)) max(5vw,16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(5vw,16px,env(safe-area-inset-left,0px))}
+h1{font:700 40px/1.05 "Barlow Condensed",sans-serif;letter-spacing:-.01em;margin:8px 0 16px}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.modes button{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 6px;min-height:52px;font:600 19px/1.1 "Barlow Condensed",sans-serif;text-align:left;padding-left:12px}
+.modes button[aria-pressed=true]{background:var(--work);border-color:var(--work);color:#140600}
+.desc{color:var(--dim);margin:14px 0 10px;min-height:48px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:6px 14px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row label{font-weight:500}
+.row small{display:block;color:var(--dim);font-size:13px}
+.step{display:flex;align-items:center;gap:4px;flex:none}
+.step button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:#1f1f22;font-size:24px;line-height:1;touch-action:manipulation}
+.step button:active{background:#333}
+.step output{width:76px;text-align:center;font:600 26px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.seg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.seg input{width:100%;font:16px Barlow,sans-serif;background:#1f1f22;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;height:44px}
+.seg .kind{height:44px;border-radius:10px;border:0;padding:0 14px;font:600 17px "Barlow Condensed",sans-serif;color:#120800}
+.seg .del{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--dim);font-size:20px}
+.segl{display:flex;gap:8px;align-items:center;justify-content:space-between;grid-column:1/-1}
+.add{width:100%;margin:10px 0 6px;height:44px;border-radius:10px;border:1px dashed var(--line);background:none;color:var(--dim);font-weight:600}
+.preview{margin:18px 0 6px}
+.sum{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px}
+.sum b{font:700 34px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.sum span{color:var(--dim)}
+.strip{display:flex;height:34px;border-radius:8px;overflow:hidden;gap:2px;background:var(--bg)}
+.strip i{display:block;min-width:2px}
+.legend{display:flex;gap:16px;color:var(--dim);font-size:13px;margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:0}
+.cues{display:flex;gap:8px;margin:16px 0}
+.cues label{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:600}
+.cues input{accent-color:var(--work);width:18px;height:18px}
+.go{width:100%;height:72px;border:0;border-radius:16px;background:var(--work);color:#140600;font:700 34px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em}
+.go:active{filter:brightness(.9)}
+.note{color:var(--dim);font-size:13px;margin-top:10px}
+/* run view */
+#run{position:fixed;inset:0;display:flex;flex-direction:column;background:color-mix(in srgb,var(--k) 14%,#050505);transition:background .3s;padding:max(14px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+#run.paused{background:#111}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.lab{font:700 clamp(30px,8vw,64px)/1 "Barlow Condensed",sans-serif;color:var(--k);text-transform:uppercase;letter-spacing:.01em;overflow-wrap:anywhere}
+.rnd{font:600 clamp(22px,6vw,44px)/1 "Barlow Condensed",sans-serif;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rnd small{display:block;font-size:.55em;color:var(--dim);font-weight:500;margin-top:4px}
+.clock{flex:1;display:flex;align-items:center;justify-content:center}
+#time{font:700 min(34vw,58vh)/.9 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;color:var(--k);letter-spacing:-.02em;text-shadow:0 0 40px color-mix(in srgb,var(--k) 35%,transparent);white-space:nowrap}
+#time.long{font-size:min(25vw,48vh)}
+.bar{height:10px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden;margin-bottom:10px}
+.bar i{display:block;height:100%;width:0;background:var(--k)}
+.meta{display:flex;justify-content:space-between;gap:12px;color:var(--dim);font-size:15px;margin-bottom:12px}
+.meta b{color:var(--ink);font-weight:600}
+.ctl{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:10px}
+.ctl button{height:64px;border-radius:14px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);font:700 24px/1 "Barlow Condensed",sans-serif}
+.ctl.fin{grid-template-columns:1fr 1fr}
+.ctl .main{background:var(--ink);color:#111;border:0}
+.ctl .arm{background:var(--work);color:#140600}
+#flash{position:fixed;inset:0;background:var(--k);opacity:0;pointer-events:none}
+#flash.on{animation:fl .6s ease-out}
+@keyframes fl{0%{opacity:.85}100%{opacity:0}}
+.wake{font-size:12px;color:var(--dim);text-align:center;margin-top:8px;min-height:16px}
+@media(orientation:landscape) and (max-height:500px){.lab{font-size:34px}.rnd{font-size:26px}.ctl button{height:52px}#time{font-size:min(30vw,62vh)}.meta{margin-bottom:6px}}
+@media(prefers-reduced-motion:reduce){#flash.on{animation-duration:.01s}}
+</style>
+
+</head><body>
+<div id="setup">
+  <h1>Workout Timer</h1>
+  <div class="modes" id="modes"></div>
+  <p class="desc" id="desc"></p>
+  <div class="panel" id="fields"></div>
+  <div class="preview">
+    <div class="sum"><b id="total">0:00</b><span id="sumtxt"></span></div>
+    <div class="strip" id="strip"></div>
+    <div class="legend"><span><i style="background:var(--ready)"></i>Get ready</span><span><i style="background:var(--work)"></i>Work</span><span><i style="background:var(--rest)"></i>Rest</span></div>
+  </div>
+  <div class="cues">
+    <label><input type="checkbox" id="cBeep" checked>Beeps</label>
+    <label><input type="checkbox" id="cVoice" checked>Voice</label>
+    <label><input type="checkbox" id="cFlash" checked>Flash</label>
+  </div>
+  <button class="go" id="start">START</button>
+  <p class="note">Sound plays even with the ringer on silent. Turn your volume up. A 10 second get ready count runs before every workout.</p>
+</div>
+
+<div id="run" hidden>
+  <div class="top"><div class="lab" id="lab">Get ready</div><div class="rnd" id="rnd"></div></div>
+  <div class="clock"><div id="time">0:10</div></div>
+  <div class="bar"><i id="prog"></i></div>
+  <div class="meta"><span>Next: <b id="next">–</b></span><span id="tot"></span></div>
+  <div class="ctl">
+    <button id="end">End</button>
+    <button id="pause" class="main">Pause</button>
+    <button id="skip">Skip</button>
+  </div>
+  <div class="wake" id="wake"></div>
+</div>
+<div id="flash"></div>
+<audio id="silence" loop preload="auto" src="data:audio/wav;base64,UklGRmQfAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YUAfAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA=="></audio>
+<video id="nosleep" playsinline muted loop style="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none" src="data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMvbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAB9AAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAll0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAB9AAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAABAAAAAQAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAfQAAAAAAABAAAAAAHRbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAgABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABfG1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAATxzdGJsAAAAvHN0c2QAAAAAAAAAAQAAAKxhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABAAEABIAAAASAAAAAAAAAABFUxhdmM2MC4zMS4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAAMmF2Y0MBZAAK/+EAF2dkAAqs2V7ARAAAAwAEAAADAAg8SJZYAQAEaO+8sP34+AAAAAAQcGFzcAAAAAEAAAABAAAAFGJ0cnQAAAAAAAALdAAAC3QAAAAYc3R0cwAAAAAAAAABAAAAAgAAQAAAAAAUc3RzcwAAAAAAAAABAAAAAQAAABxzdHNjAAAAAAAAAAEAAAABAAAAAgAAAAEAAAAcc3RzegAAAAAAAAAAAAAAAgAAAtEAAAAMAAAAFHN0Y28AAAAAAAAAAQAAA18AAABidWR0YQAAAFptZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAAC1pbHN0AAAAJal0b28AAAAdZGF0YQAAAAEAAAAATGF2ZjYwLjE2LjEwMAAAAAhmcmVlAAAC5W1kYXQAAAK3BgX//7PcRem95tlIt5Ys2CDZI+7veDI2NCAtIGNvcmUgMTY0IHIzMTA4IDMxZTE5ZjkgLSBILjI2NC9NUEVHLTQgQVZDIGNvZGVjIC0gQ29weWxlZnQgMjAwMy0yMDIzIC0gaHR0cDovL3d3dy52aWRlb2xhbi5vcmcveDI2NC5odG1sIC0gb3B0aW9uczogY2FiYWM9MSByZWY9MSBkZWJsb2NrPTE6MDowIGFuYWx5c2U9MHgzOjB4MyBtZT1oZXggc3VibWU9MiBwc3k9MSBwc3lfcmQ9MS4wMDowLjAwIG1peGVkX3JlZj0wIG1lX3JhbmdlPTE2IGNocm9tYV9tZT0xIHRyZWxsaXM9MCA4eDhkY3Q9MSBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEgY2hyb21hX3FwX29mZnNldD0wIHRocmVhZHM9MSBsb29rYWhlYWRfdGhyZWFkcz0xIHNsaWNlZF90aHJlYWRzPTAgbnI9MCBkZWNpbWF0ZT0xIGludGVybGFjZWQ9MCBibHVyYXlfY29tcGF0PTAgc3RpdGNoYWJsZT0xIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz0zIGJfcHlyYW1pZD0yIGJfYWRhcHQ9MSBiX2JpYXM9MCBkaXJlY3Q9MSB3ZWlnaHRiPTEgb3Blbl9nb3A9MCB3ZWlnaHRwPTEga2V5aW50PTI1MCBrZXlpbnRfbWluPTEgc2NlbmVjdXQ9NDAgaW50cmFfcmVmcmVzaD0wIHJjX2xvb2thaGVhZD0xMCByYz1jcmYgbWJ0cmVlPTEgY3JmPTIzLjAgcWNvbXA9MC42MCBxcG1pbj0wIHFwbWF4PTY5IHFwc3RlcD00IGlwX3JhdGlvPTEuNDAgYXE9MToxLjAwAIAAAAASZYiEABn/7H/CVX/RApEebX/xAAAACEGaIRiDH/7w"></video>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const MODES={
+  amrap:{name:'AMRAP',desc:'As many rounds as possible. One clock counts down the whole time.',f:[['total','Time',720,60,60,5400]]},
+  emom:{name:'EMOM',desc:'Every minute on the minute. Set the interval to 2:00 for E2MOM, 3:00 for E3MOM, and so on.',f:[['every','Every',60,15,15,600],['rounds','Rounds',12,1,1,99]]},
+  tabata:{name:'Intervals',desc:'Work and rest back and forth. Starts at classic Tabata: 20 on, 10 off, 8 rounds.',f:[['work','Work',20,5,5,600],['rest','Rest',10,5,0,600],['rounds','Rounds',8,1,1,99]]},
+  fortime:{name:'For Time',desc:'Clock counts up. Tap Done when you finish. Set a time cap, or 0 for no cap.',f:[['cap','Time cap',1200,60,0,7200]]},
+  custom:{name:'Custom',desc:'Build your own list of exercises and rests, then repeat it for as many rounds as you want.',f:[['rounds','Rounds',3,1,1,50]]},
+  countdown:{name:'Countdown',desc:'One simple countdown. Good for planks, stretching, or a rest timer.',f:[['total','Time',300,15,5,7200]]}
+};
+const READY=10;
+let mode='emom',vals={},list=[
+  {n:'Air squats',s:40,k:'work'},{n:'Rest',s:20,k:'rest'},{n:'Push-ups',s:40,k:'work'},{n:'Rest',s:20,k:'rest'},{n:'Plank',s:60,k:'work'},{n:'Rest',s:60,k:'rest'}];
+for(const m in MODES){vals[m]={};MODES[m].f.forEach(f=>vals[m][f[0]]=f[2])}
+try{const s=JSON.parse(localStorage.getItem('wt')||'null');if(s){mode=s.mode||mode;Object.assign(vals,s.vals||{});if(s.list&&s.list.length)list=s.list;['Beep','Voice','Flash'].forEach(c=>{if(s['c'+c]!=null)$('c'+c).checked=s['c'+c]})}}catch(e){}
+const save=()=>{try{localStorage.setItem('wt',JSON.stringify({mode,vals,list,cBeep:$('cBeep').checked,cVoice:$('cVoice').checked,cFlash:$('cFlash').checked}))}catch(e){}};
+
+const fmt=(sec,isTime=true)=>{if(!isTime)return String(sec);sec=Math.max(0,sec);const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`:`${m}:${String(s).padStart(2,'0')}`};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function buildSegs(){
+  const v=vals[mode],S=[{l:'Get ready',d:READY,k:'ready'}];
+  if(mode==='amrap')S.push({l:'AMRAP',d:v.total,k:'work',say:'Go'});
+  if(mode==='countdown')S.push({l:'Go',d:v.total,k:'work',say:'Go'});
+  if(mode==='fortime')S.push({l:'For time',d:v.cap||Infinity,k:'work',up:1,say:'Go'});
+  if(mode==='emom')for(let r=1;r<=v.rounds;r++)S.push({l:'Round '+r,d:v.every,k:'work',r,R:v.rounds,say:r===v.rounds?'Last round':'Round '+r});
+  if(mode==='tabata')for(let r=1;r<=v.rounds;r++){S.push({l:'Work',d:v.work,k:'work',r,R:v.rounds,say:r===v.rounds?'Last round, work':'Work'});if(v.rest&&r<v.rounds)S.push({l:'Rest',d:v.rest,k:'rest',r,R:v.rounds,say:'Rest'})}
+  if(mode==='custom'){const L=list.filter(x=>x.s>0);for(let r=1;r<=v.rounds;r++)L.forEach((x,i)=>{if(r===v.rounds&&i===L.length-1&&x.k==='rest')return;S.push({l:x.n||(x.k==='rest'?'Rest':'Work'),d:x.s,k:x.k,r,R:v.rounds,i:i+1,I:L.length,say:(i===0&&v.rounds>1?'Round '+r+'. ':'')+(x.n||x.k)})})}
+  return S;
+}
+
+function renderSetup(){
+  $('modes').innerHTML=Object.entries(MODES).map(([k,m])=>`<button data-m="${k}" aria-pressed="${k===mode}">${m.name}</button>`).join('');
+  $('desc').textContent=MODES[mode].desc;
+  let h=MODES[mode].f.map(([k,l,,st,mn,mx])=>{const t=k!=='rounds';const v=vals[mode][k];const o=k==='cap'&&!v?'None':fmt(v,t);return `<div class="row"><label>${l}<small>${t?'steps of '+(st>=60?st/60+' min':st+' sec'):''}</small></label><div class="step"><button data-k="${k}" data-d="-1" aria-label="Less">−</button><output>${o}</output><button data-k="${k}" data-d="1" aria-label="More">+</button></div></div>`}).join('');
+  if(mode==='custom')h=list.map((x,i)=>`<div class="seg"><input id="n${i}" data-i="${i}" value="${esc(x.n)}" placeholder="Exercise" maxlength="30"><button class="del" data-del="${i}" aria-label="Delete">✕</button><div class="segl"><button class="kind" data-kind="${i}" style="background:var(--${x.k})">${x.k==='work'?'Work':'Rest'}</button><div class="step"><button data-li="${i}" data-d="-1" aria-label="Less">−</button><output>${fmt(x.s)}</output><button data-li="${i}" data-d="1" aria-label="More">+</button></div></div></div>`).join('')+`<button class="add" id="add">+ Add exercise</button>`+h;
+  $('fields').innerHTML=h;
+  renderPreview();save();
+}
+function renderPreview(){
+  const S=buildSegs().slice(1),tot=S.reduce((a,s)=>a+(isFinite(s.d)?s.d:0),0);
+  $('total').textContent=mode==='fortime'&&!vals.fortime.cap?'Open':fmt(tot);
+  const w=S.filter(s=>s.k==='work').length;
+  $('sumtxt').textContent=mode==='fortime'?(vals.fortime.cap?'time cap':'no cap, counts up'):mode==='emom'||mode==='tabata'?`${vals[mode].rounds} rounds`:mode==='custom'?`${vals.custom.rounds} rounds, ${w} work blocks`:'one block';
+  const all=[{d:READY,k:'ready'},...S],T=all.reduce((a,s)=>a+(isFinite(s.d)?s.d:600),0);
+  $('strip').innerHTML=all.slice(0,400).map(s=>`<i style="flex:${(isFinite(s.d)?s.d:600)/T};background:var(--${s.k})"></i>`).join('');
+}
+function bump(k,d){const f=MODES[mode].f.find(x=>x[0]===k);vals[mode][k]=Math.min(f[5],Math.max(f[4],vals[mode][k]+d*f[3]));renderSetup()}
+function bumpL(i,d){const s=list[i].s,st=s<60||(s===60&&d<0)?5:15;list[i].s=Math.min(3600,Math.max(5,s+d*st));renderSetup()}
+
+$('modes').onclick=e=>{const b=e.target.closest('[data-m]');if(b){mode=b.dataset.m;renderSetup()}};
+let holdT;
+const act=t=>{if(t.dataset.k)bump(t.dataset.k,+t.dataset.d);else if(t.dataset.li)bumpL(+t.dataset.li,+t.dataset.d)};
+$('fields').addEventListener('pointerdown',e=>{const t=e.target.closest('[data-d]');if(!t)return;e.preventDefault();const k=t.dataset.k,li=t.dataset.li,d=t.dataset.d;const fire=()=>{const n=$('fields').querySelector(k?`[data-k="${k}"][data-d="${d}"]`:`[data-li="${li}"][data-d="${d}"]`);if(n)act(n)};fire();clearTimeout(holdT);holdT=setTimeout(function rep(){fire();holdT=setTimeout(rep,90)},450)});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>$('fields').addEventListener(ev,()=>clearTimeout(holdT)));
+$('fields').onclick=e=>{const t=e.target;
+  if(t.id==='add'){list.push({n:'',s:30,k:'work'});renderSetup();const n=$('n'+(list.length-1));if(n)n.focus()}
+  else if(t.dataset.del){if(list.length>1){list.splice(+t.dataset.del,1);renderSetup()}}
+  else if(t.dataset.kind){const x=list[+t.dataset.kind];x.k=x.k==='work'?'rest':'work';if(x.k==='rest'&&!x.n)x.n='Rest';else if(x.k==='work'&&x.n==='Rest')x.n='';renderSetup()}};
+$('fields').oninput=e=>{if(e.target.dataset.i){list[+e.target.dataset.i].n=e.target.value;renderPreview();save()}};
+['cBeep','cVoice','cFlash'].forEach(c=>$(c).onchange=save);
+
+/* sound, voice, wake */
+let ac;
+function beep(f=880,d=.14,v=.6){if(!$('cBeep').checked||!ac)return;try{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(v*.35,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+function say(t){if(!$('cVoice').checked||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.05;speechSynthesis.speak(u)}catch(e){}}
+function flash(){if(!$('cFlash').checked)return;const f=$('flash');f.classList.remove('on');void f.offsetWidth;f.classList.add('on')}
+let lock=null;
+async function wakeOn(){let ok=false;try{if(navigator.wakeLock){lock=await navigator.wakeLock.request('screen');ok=true}}catch(e){}
+  try{await $('nosleep').play();ok=true}catch(e){}
+  $('wake').textContent=ok?'Screen stays awake while the timer runs':'If your screen dims, set Auto-Lock to Never in Settings while you train';}
+function wakeOff(){try{$('silence').pause()}catch(e){}try{lock&&lock.release()}catch(e){}lock=null;try{$('nosleep').pause()}catch(e){}}
+
+/* engine */
+let segs=[],idx=0,t0=0,pausedAt=0,running=false,lastSec=null,raf,iv,endArm=0,done=false;
+const now=()=>performance.now();
+function startRun(){
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  try{const a=$('silence');a.volume=0.01;a.play().catch(()=>{})}catch(e){}
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+  try{if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}}catch(e){}
+  segs=buildSegs();idx=0;done=false;$('setup').hidden=true;$('run').hidden=false;
+  wakeOn();beginSeg(now());running=true;loop();clearInterval(iv);iv=setInterval(tick,200);
+}
+function beginSeg(at){t0=at;lastSec=null;const s=segs[idx];document.documentElement.style.setProperty('--k',`var(--${s.k})`);
+  if(idx>0){beep(1320,.55,.8);flash();if(s.say)say(s.say)}
+  $('lab').textContent=s.l;
+  $('rnd').innerHTML=s.R?`${s.r} / ${s.R}${s.I?`<small>${s.i} of ${s.I}</small>`:''}`:'';
+  const n=segs[idx+1];$('next').textContent=n?`${n.l} ${fmt(n.d)}`:'Finish';
+  $('pause').textContent=s.up?'Done':'Pause';
+}
+function tick(){
+  if(!running||done)return;
+  let el=(now()-t0)/1000,s=segs[idx];
+  while(el>=s.d){t0+=s.d*1000;idx++;if(idx>=segs.length){finish();return}beginSeg(t0);s=segs[idx];el=(now()-t0)/1000}
+  const rem=s.d-el,sec=s.up?Math.floor(el):Math.ceil(rem);
+  if(sec!==lastSec){
+    if(!s.up&&lastSec!==null){
+      if(sec<=3&&sec>=1)beep(880);
+      if(s.d>=30&&sec===10&&s.k!=='ready')say('Ten seconds');
+      if(s.d>=180&&sec===60)say('One minute left');
+      if(s.d>=240&&sec===Math.round(s.d/2))say('Halfway');
+    }
+    if(s.up&&lastSec!==null&&sec>0&&sec%60===0){beep(990,.2);say(sec/60+(sec===60?' minute':' minutes'))}
+    if(s.up&&isFinite(s.d)&&lastSec!==null&&s.d-sec>=1&&s.d-sec<=3)beep(880);
+    lastSec=sec;const T=$('time');T.textContent=fmt(sec);T.classList.toggle('long',sec>=3600);
+    const totLeft=segs.slice(idx+1).reduce((a,x)=>a+(isFinite(x.d)?x.d:0),0)+(isFinite(s.d)?rem:0);
+    $('tot').textContent=s.up?(isFinite(s.d)?`Cap ${fmt(s.d)}`:'No cap'):`Left ${fmt(Math.ceil(totLeft))}`;
+  }
+  $('prog').style.width=(isFinite(s.d)?Math.min(100,el/s.d*100):(el%60)/60*100)+'%';
+}
+function loop(){tick();if(running&&!done)raf=requestAnimationFrame(loop)}
+function finish(final){
+  done=true;running=false;cancelAnimationFrame(raf);clearInterval(iv);wakeOff();
+  document.documentElement.style.setProperty('--k','var(--done)');
+  [0,250,500].forEach(d=>setTimeout(()=>beep(1320,.22,.9),d));flash();
+  const s=segs[segs.length-1];
+  if(final!=null){$('time').textContent=fmt(final);say('Time. '+Math.floor(final/60)+' minutes '+(final%60)+' seconds')}else{$('time').textContent=s.up?fmt(s.d):'0:00';say(s.up?'Time cap':'Time')}
+  $('lab').textContent=final!=null?'Your time':'Done';$('rnd').innerHTML='';$('next').textContent='–';$('tot').textContent='';$('prog').style.width='100%';
+  $('pause').textContent='Again';$('skip').textContent='Setup';$('end').textContent='Setup';$('end').hidden=true;document.querySelector('.ctl').classList.add('fin');
+}
+function backToSetup(){running=false;done=false;cancelAnimationFrame(raf);clearInterval(iv);wakeOff();try{speechSynthesis.cancel()}catch(e){}
+  $('run').hidden=true;$('run').classList.remove('paused');$('setup').hidden=false;$('skip').textContent='Skip';$('end').textContent='End';$('end').hidden=false;$('end').classList.remove('arm');document.querySelector('.ctl').classList.remove('fin');document.documentElement.style.setProperty('--k','var(--ready)')}
+
+$('pause').onclick=()=>{
+  if(done){document.querySelector('.ctl').classList.remove('fin');$('skip').textContent='Skip';$('end').hidden=false;$('end').textContent='End';startRun();return}
+  const s=segs[idx];
+  if(s.up&&running){const el=Math.floor((now()-t0)/1000);finish(el);return}
+  if(running){running=false;pausedAt=now();cancelAnimationFrame(raf);$('pause').textContent='Resume';$('run').classList.add('paused');try{speechSynthesis.cancel()}catch(e){}}
+  else{t0+=now()-pausedAt;running=true;$('pause').textContent=s.up?'Done':'Pause';$('run').classList.remove('paused');loop()}
+};
+$('skip').onclick=()=>{if(done){backToSetup();return}
+  if(!running){t0+=now()-pausedAt;running=true;$('run').classList.remove('paused');loop()}
+  idx++;if(idx>=segs.length){finish();return}beginSeg(now());tick()};
+$('end').onclick=()=>{const b=$('end');if(Date.now()-endArm<2500){backToSetup();return}endArm=Date.now();b.textContent='Sure?';b.classList.add('arm');setTimeout(()=>{if(!$('run').hidden&&!done){b.textContent='End';b.classList.remove('arm')}},2500)};
+$('start').onclick=startRun;
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&running){wakeOn();tick()}});
+renderSetup();
+}
+</script>
+
+</body></html>
