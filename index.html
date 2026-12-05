@@ -59,6 +59,7 @@ h1{font:700 40px/1.05 "Barlow Condensed",sans-serif;letter-spacing:-.01em;margin
 .go{width:100%;height:72px;border:0;border-radius:16px;background:var(--work);color:#140600;font:700 34px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em}
 .go:active{filter:brightness(.9)}
 .note{color:var(--dim);font-size:13px;margin-top:10px}
+.test{width:100%;height:48px;margin-top:10px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-weight:600}
 /* run view */
 #run{position:fixed;inset:0;display:flex;flex-direction:column;background:color-mix(in srgb,var(--k) 14%,#050505);transition:background .3s;padding:max(14px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 #run.paused{background:#111}
@@ -103,7 +104,8 @@ h1{font:700 40px/1.05 "Barlow Condensed",sans-serif;letter-spacing:-.01em;margin
     <label><input type="checkbox" id="cFlash" checked>Flash</label>
   </div>
   <button class="go" id="start">START</button>
-  <p class="note">Sound plays even with the ringer on silent. Turn your volume up. Each round: voice at halfway and 10 seconds, then beep, beep, long beep. A 10 second get ready count runs before every workout.</p>
+  <button class="test" id="test">Test sound</button>
+  <p class="note">Sound plays even with the ringer on silent. Turn your volume up. Each round: voice at halfway and 10 seconds, then beep, beep, long beep. Version 3. A 10 second get ready count runs before every workout.</p>
 </div>
 
 <div id="run" hidden>
@@ -192,7 +194,9 @@ function ensure(){try{if(ac&&ac.state!=='running')ac.resume().catch(()=>{})}catc
 const nw=n=>n<20?['n'+n]:n%10?['n'+(n-n%10),'n'+(n%10)]:['n'+n];
 function say(keys){if(!$('cVoice').checked||!ac)return;ensure();try{let t=ac.currentTime+.03;keys.forEach(k=>{const b=BUF[k];if(!b)return;const s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start(t);t+=b.duration+.05})}catch(e){}}
 async function loadClips(){for(const k in CL){if(BUF[k])continue;try{const bin=atob(CL[k]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);BUF[k]=await new Promise((res,rej)=>ac.decodeAudioData(u.buffer,res,rej))}catch(e){}}}
-function beep(f=880,d=.14,v=.6){if(!$('cBeep').checked||!ac)return;ensure();try{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(v*.35,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+const SHORT=2600,LONG=3200;
+function mkBeep(f,d){const sr=ac.sampleRate,n=Math.floor(sr*d),b=ac.createBuffer(1,n,sr),x=b.getChannelData(0),w=2*Math.PI*f/sr;for(let i=0;i<n;i++){const env=Math.min(1,i/(sr*.004),(n-i)/(sr*.015));const v=Math.sin(w*i)+Math.sin(3*w*i)/3+Math.sin(5*w*i)/5;x[i]=Math.max(-1,Math.min(1,v*1.25))*env}return b}
+function beep(f=SHORT,d=.18){if(!$('cBeep').checked||!ac)return;ensure();try{const k=f+'_'+d;BUF[k]=BUF[k]||mkBeep(f,d);const s=ac.createBufferSource();s.buffer=BUF[k];s.connect(ac.destination);s.start(ac.currentTime+.01)}catch(e){}}
 function flash(){if(!$('cFlash').checked)return;const f=$('flash');f.classList.remove('on');void f.offsetWidth;f.classList.add('on')}
 let lock=null;
 async function wakeOn(){let ok=false;try{if(navigator.wakeLock){lock=await navigator.wakeLock.request('screen');ok=true}}catch(e){}
@@ -203,15 +207,18 @@ function wakeOff(){try{$('silence').pause()}catch(e){}try{lock&&lock.release()}c
 /* engine */
 let segs=[],idx=0,t0=0,pausedAt=0,running=false,lastSec=null,raf,iv,endArm=0,done=false;
 const now=()=>performance.now();
-function startRun(){
+function initAudio(){
   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
   try{const a=$('silence');a.volume=0.01;a.play().catch(()=>{})}catch(e){}
-  try{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();ac.onstatechange=()=>{if(running&&ac.state!=='running')ac.resume().catch(()=>{})}}ac.resume();loadClips()}catch(e){}
+  try{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();ac.onstatechange=()=>{if(running&&ac.state!=='running')ac.resume().catch(()=>{})}}ac.resume();return loadClips()}catch(e){return Promise.resolve()}
+}
+function startRun(){
+  initAudio();
   segs=buildSegs();idx=0;done=false;$('setup').hidden=true;$('run').hidden=false;
   wakeOn();beginSeg(now());running=true;loop();clearInterval(iv);iv=setInterval(tick,200);
 }
 function beginSeg(at,skipped){t0=at;lastSec=null;const s=segs[idx];document.documentElement.style.setProperty('--k',`var(--${s.k})`);
-  if(idx>0){if(skipped)beep(1320,.9,.8);flash();if(s.say)setTimeout(()=>say(s.say),skipped?900:0)}
+  if(idx>0){if(skipped)beep(LONG,.9);flash();if(s.say)setTimeout(()=>say(s.say),skipped?900:0)}
   $('lab').textContent=s.l;
   $('rnd').innerHTML=s.R?`${s.r} / ${s.R}${s.I?`<small>${s.i} of ${s.I}</small>`:''}`:'';
   const n=segs[idx+1];$('next').textContent=n?`${n.l} ${fmt(n.d)}`:'Finish';
@@ -226,13 +233,13 @@ function tick(){
   if(sec!==lastSec){
     ensure();
     if(!s.up&&lastSec!==null){
-      if(sec===3||sec===2)beep(880);
-      if(sec===1)beep(1320,.9,.8);
+      if(sec===3||sec===2)beep();
+      if(sec===1)beep(LONG,.9);
       if(s.d>=15&&sec===10&&s.k!=='ready')say(['ten']);
       if(s.d>=180&&sec===60)say(['min1']);
     }
-    if(s.up&&lastSec!==null&&sec>0&&sec%60===0){beep(990,.2);const m=sec/60;if(m<100)say([...nw(m),m===1?'minute':'minutes'])}
-    if(s.up&&isFinite(s.d)&&lastSec!==null){const r=s.d-sec;if(r===3||r===2)beep(880);if(r===1)beep(1320,.9,.8)}
+    if(s.up&&lastSec!==null&&sec>0&&sec%60===0){beep(2000,.25);const m=sec/60;if(m<100)say([...nw(m),m===1?'minute':'minutes'])}
+    if(s.up&&isFinite(s.d)&&lastSec!==null){const r=s.d-sec;if(r===3||r===2)beep();if(r===1)beep(LONG,.9)}
     lastSec=sec;const T=$('time');T.textContent=fmt(sec);T.classList.toggle('long',sec>=3600);
     const totLeft=segs.slice(idx+1).reduce((a,x)=>a+(isFinite(x.d)?x.d:0),0)+(isFinite(s.d)?rem:0);
     $('tot').textContent=s.up?(isFinite(s.d)?`Cap ${fmt(s.d)}`:'No cap'):`Left ${fmt(Math.ceil(totLeft))}`;
@@ -245,7 +252,7 @@ function finish(final){
   document.documentElement.style.setProperty('--k','var(--done)');
   flash();
   const s=segs[segs.length-1];
-  if(final!=null){$('time').textContent=fmt(final);beep(1320,.25,.9);setTimeout(()=>beep(1320,.25,.9),300);setTimeout(()=>say(['time']),650)}else{$('time').textContent=s.up?fmt(s.d):'0:00';say(s.up?['cap']:['time'])}
+  if(final!=null){$('time').textContent=fmt(final);beep(LONG,.25);setTimeout(()=>beep(LONG,.25),300);setTimeout(()=>say(['time']),650)}else{$('time').textContent=s.up?fmt(s.d):'0:00';say(s.up?['cap']:['time'])}
   $('lab').textContent=final!=null?'Your time':'Done';$('rnd').innerHTML='';$('next').textContent='–';$('tot').textContent='';$('prog').style.width='100%';
   $('pause').textContent='Again';$('skip').textContent='Setup';$('end').textContent='Setup';$('end').hidden=true;document.querySelector('.ctl').classList.add('fin');
 }
@@ -264,6 +271,7 @@ $('skip').onclick=()=>{if(done){backToSetup();return}
   idx++;if(idx>=segs.length){finish();return}beginSeg(now(),true);tick()};
 $('end').onclick=()=>{const b=$('end');if(Date.now()-endArm<2500){backToSetup();return}endArm=Date.now();b.textContent='Sure?';b.classList.add('arm');setTimeout(()=>{if(!$('run').hidden&&!done){b.textContent='End';b.classList.remove('arm')}},2500)};
 $('start').onclick=startRun;
+$('test').onclick=async()=>{await initAudio();const b=$('test');b.textContent='Playing…';beep();setTimeout(()=>beep(),1000);setTimeout(()=>beep(LONG,.9),2000);setTimeout(()=>say(['half']),3200);setTimeout(()=>{b.textContent='Test sound';try{if(!running)$('silence').pause()}catch(e){}},4500)};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&running){wakeOn();tick()}});
 renderSetup();
 }
