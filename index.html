@@ -110,7 +110,7 @@ h1{font:700 40px/1.05 "Barlow Condensed",sans-serif;letter-spacing:-.01em;margin
   <div class="vsel"><span>Voice</span><button id="vPhone" aria-pressed="true">iPhone voice</button><button id="vClip" aria-pressed="false">Recorded</button></div>
   <button class="go" id="start">START</button>
   <button class="test" id="test">Test sound</button>
-  <p class="note">Sound plays even with the ringer on silent. Turn your volume up. Each round: voice at halfway and 10 seconds, then beep, beep, long beep. If the iPhone voice ever cuts out the beeps, switch Voice to Recorded. Version 4. A 10 second get ready count runs before every workout.</p>
+  <p class="note">Sound plays even with the ringer on silent. Turn your volume up. Each round: voice at halfway and 10 seconds, then beep, beep, long beep. If the iPhone voice ever cuts out the beeps, switch Voice to Recorded. Version 5. A 10 second get ready count runs before every workout.</p>
 </div>
 
 <div id="run" hidden>
@@ -204,7 +204,13 @@ function k2t(keys){const out=[];let num=0;keys.forEach(k=>{const m=/^n(\d+)$/.ex
 let VOICE=null;
 function pickVoice(){try{const v=speechSynthesis.getVoices().filter(x=>/^en[-_]US/i.test(x.lang));for(const r of [/premium/i,/enhanced/i,/siri/i,/samantha/i,/ava/i,/allison/i]){const m=v.find(x=>r.test(x.name));if(m){VOICE=m;return}}VOICE=v.find(x=>x.localService)||v[0]||null}catch(e){}}
 try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
-function speak(t){try{const u=new SpeechSynthesisUtterance(t);if(VOICE)u.voice=VOICE;u.lang='en-US';u.rate=1.05;u.volume=1;u.onend=u.onerror=()=>ensure();speechSynthesis.speak(u);setTimeout(ensure,1200);setTimeout(ensure,2500)}catch(e){}}
+let uLast={at:0,started:1,ended:1};
+function rawSpeak(t){try{const u=new SpeechSynthesisUtterance(t);if(VOICE)u.voice=VOICE;u.lang='en-US';u.rate=1.05;u.volume=1;const me={at:Date.now(),started:0,ended:0};uLast=me;u.onstart=()=>{me.started=1};u.onend=u.onerror=()=>{me.ended=1;ensure()};speechSynthesis.speak(u);setTimeout(ensure,1200);setTimeout(ensure,2500)}catch(e){}}
+function speak(t){try{const ss=speechSynthesis,age=Date.now()-uLast.at;if(ss.paused)ss.resume();
+  const stuck=(!uLast.ended&&age>3000)||(!uLast.started&&age>1200&&(ss.pending||ss.speaking));
+  if(stuck){ss.cancel();uLast={at:0,started:1,ended:1};setTimeout(()=>rawSpeak(t),150)}else rawSpeak(t)}catch(e){}}
+function primeVoice(then){try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}
+  setTimeout(()=>{try{speechSynthesis.cancel()}catch(e){}uLast={at:0,started:1,ended:1};if(then)setTimeout(()=>speak(then),150)},800)}
 function say(keys,txt){if(!$('cVoice').checked)return;if(vmode==='phone'&&window.speechSynthesis){speak(txt||k2t(keys));return}if(!ac)return;ensure();try{let t=ac.currentTime+.03;keys.forEach(k=>{const b=BUF[k];if(!b)return;const s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start(t);t+=b.duration+.05})}catch(e){}}
 async function loadClips(){for(const k in CL){if(BUF[k])continue;try{const bin=atob(CL[k]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);BUF[k]=await new Promise((res,rej)=>ac.decodeAudioData(u.buffer,res,rej))}catch(e){}}}
 const SHORT=2093.00,LONG=1661.22;
@@ -226,7 +232,7 @@ function initAudio(){
   try{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();ac.onstatechange=()=>{if(running&&ac.state!=='running')ac.resume().catch(()=>{})}}ac.resume();return loadClips()}catch(e){return Promise.resolve()}
 }
 function startRun(){
-  initAudio();if(vmode==='phone'&&$('cVoice').checked&&window.speechSynthesis){try{speechSynthesis.cancel()}catch(e){}speak('Get ready')}
+  initAudio();if(vmode==='phone'&&$('cVoice').checked&&window.speechSynthesis)primeVoice('Get ready');
   segs=buildSegs();idx=0;done=false;$('setup').hidden=true;$('run').hidden=false;
   wakeOn();beginSeg(now());running=true;loop();clearInterval(iv);iv=setInterval(tick,200);
 }
@@ -284,7 +290,7 @@ $('skip').onclick=()=>{if(done){backToSetup();return}
   idx++;if(idx>=segs.length){finish();return}beginSeg(now(),true);tick()};
 $('end').onclick=()=>{const b=$('end');if(Date.now()-endArm<2500){backToSetup();return}endArm=Date.now();b.textContent='Sure?';b.classList.add('arm');setTimeout(()=>{if(!$('run').hidden&&!done){b.textContent='End';b.classList.remove('arm')}},2500)};
 $('start').onclick=startRun;
-$('test').onclick=async()=>{if(vmode==='phone'&&window.speechSynthesis)speak('Testing');await initAudio();const b=$('test');b.textContent='Playing…';beep();setTimeout(()=>beep(),1000);setTimeout(()=>beep(LONG,.9),2000);setTimeout(()=>say(['half']),3200);setTimeout(()=>{b.textContent='Test sound';try{if(!running)$('silence').pause()}catch(e){}},4500)};
+$('test').onclick=async()=>{if(vmode==='phone'&&window.speechSynthesis)primeVoice();await initAudio();const b=$('test');b.textContent='Playing…';beep();setTimeout(()=>beep(),1000);setTimeout(()=>beep(LONG,.9),2000);setTimeout(()=>say(['half']),3200);setTimeout(()=>{b.textContent='Test sound';try{if(!running)$('silence').pause()}catch(e){}},4500)};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&running){wakeOn();tick()}});
 renderSetup();
 }
